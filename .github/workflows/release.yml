@@ -25,7 +25,7 @@ jobs:
       - run: |
           cd target/x86_64-unknown-linux-musl/release
           tar -czf detox-rs-x86_64-unknown-linux-musl.tar.gz detox-rs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-x86_64
           path: target/x86_64-unknown-linux-musl/release/detox-rs-*.tar.gz
@@ -44,7 +44,7 @@ jobs:
       - run: |
           cd target/aarch64-unknown-linux-musl/release
           tar -czf detox-rs-aarch64-unknown-linux-musl.tar.gz detox-rs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-aarch64
           path: target/aarch64-unknown-linux-musl/release/detox-rs-*.tar.gz
@@ -63,7 +63,7 @@ jobs:
             -output detox-rs-universal2-apple-darwin
           lipo -info detox-rs-universal2-apple-darwin
           tar -czf detox-rs-universal2-apple-darwin.tar.gz detox-rs-universal2-apple-darwin
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-universal2
           path: detox-rs-universal2-apple-darwin.tar.gz
@@ -75,7 +75,7 @@ jobs:
       - run: cargo build --release
       - shell: pwsh
         run: Compress-Archive target/release/detox-rs.exe detox-rs-x86_64-pc-windows-msvc.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x86_64
           path: detox-rs-x86_64-pc-windows-msvc.zip
