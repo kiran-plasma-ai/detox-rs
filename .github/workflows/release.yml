@@ -93,7 +93,7 @@ jobs:
       - run: cd dist-out && sha256sum * > SHA256SUMS
       # A workflow_dispatch run is a matrix test: publish as DRAFT, never
       # a real release (review finding 3).
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           draft: ${{ github.event_name == 'workflow_dispatch' }}
           files: |
