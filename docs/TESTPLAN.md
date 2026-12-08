@@ -35,15 +35,17 @@ SPEC §9 vectors run on every applicable (environment × profile) pair. **ID con
 
 ## 3. Property tests (T-P-###) — randomized, seeded, CI-reproducible
 
+Implemented in `tests/properties.rs` (std-only xorshift64 PRNG, fixed seeds, 3000 iterations per sanitize property; no new deps). Status: T-P-001 golden-level (`tight_cap_reserved_name_idempotency`), T-P-002…007 implemented 2026-12-08.
+
 | ID | Property (formal) | Generator | Oracle |
 |---|---|---|---|
 | T-P-001 | ∀n,p: sanitize(sanitize(n,p),p) = sanitize(n,p) | unicode strings (printable, marks, Cf, ZWJ, astral, fullwidth) + raw byte strings | INV-1 byte equality. **Carve-out**: under tight caps (max_bytes < 4), the reserved-name escape prefix is applied AFTER LEN truncation, which may require a second application (SPEC v0.2.3 INV-1 corner). The `tight_cap_reserved_name_idempotency` test documents this behavior. |
-| T-P-002 | ∀n,p: output matches profile charset regex; ∉ {`.`,`..`}; no leading `-`; no trailing `[. ]`; byte length ≤ cap | same | INV-3/INV-7/§5.7; regexes frozen in repo |
-| T-P-003 | ∀n: portable(n) is FAT/NTFS-legal: ASCII-only, reserved-name-free, ≤255B | same | INV-8 checker implemented independently of the pipeline (no shared code) |
-| T-P-004 | ∀batch: old→new injective modulo UNQ suffixes | batches of 2–50 colliding names (case folds, NFC/NFD pairs, truncation twins) | INV-4 multiset compare |
-| T-P-005 | run then undo ⇒ byte-identical tree (E1–E3) | random trees, random profiles | INV-5 tree hash |
-| T-P-006 | plan output identical for 10 random traversal orders of same tree | seeded shuffles | NDJSON diff |
-| T-P-007 | ∀n: no panic, exit ∈ {0,1}; output valid UTF-8 | arbitrary **byte** strings (not just UTF-8) — Linux fs reality | INV-7, crash-freedom |
+| T-P-002 | ∀n,p: output matches profile charset regex; ∉ {`.`,`..`}; no leading `-`; no trailing `[. ]`; byte length ≤ cap | same | `oracle_is_clean_char`: independent re-derivation of the `\p{L}\|\p{M}\|\p{N}` charset (alphabetic/numeric + explicit Mn ranges incl. variation selectors and tag chars; caller skips literal `._-` sentinels). |
+| T-P-003 | ∀n: portable(n) is FAT/NTFS-legal: ASCII-only, reserved-name-free, ≤255B | same | `oracle_fat_legal`: FAT/NTFS rules re-derived from scratch, zero shared code. |
+| T-P-004 | ∀batch: old→new injective modulo UNQ suffixes | batches of 2–50 colliding names (case folds, NFC/NFD pairs, truncation twins) | INV-4: plan targets pairwise distinct, no self-maps, no foreign-target clobber (also `tf003_planner_random_graphs`). |
+| T-P-005 | run then undo ⇒ byte-identical tree (E1–E3) | random trees, random profiles | INV-5: 20 rounds of walk→plan→commit→undo with full tree snapshots; journal lives outside the tree (the plan can rename the root itself). |
+| T-P-006 | plan output identical for 10 random traversal orders of same tree | seeded shuffles | sorted plan signatures equal across 5 shuffles × 10 rounds. |
+| T-P-007 | ∀n: no panic, exit ∈ {0,1}; output valid UTF-8 | arbitrary **byte** strings (not just UTF-8) — Linux fs reality | INV-7, crash-freedom: 3000 random-byte inputs through sanitize. |
 
 ## 4. Concurrency & crash (T-C-###)
 
@@ -57,7 +59,7 @@ T-C-002 — `kill -9` the process at a random point mid-apply (instrumented dela
 |---|---|---|---|
 | T-F-001 | full pipeline | byte flips, truncations, overlong UTF-8, raw 0x80–0xFF | T-P-002 regexes, no panic |
 | T-F-002 | DEC stage (phase 2) | RFC 2047 word soup, nested encoded-words, **double-encoding mutants** (payload that is itself UTF-8 of percent-encoded text), 2231 continuations with charsets, lone `?` and `=` | MIME-1: ≤1 decode pass — detector instrumented; output never contains `%XX` residues from input-encoded names unless `uncgi` armed |
-| T-F-003 | planner | random rename graphs incl. swap cycles, self-maps, case-fold knots | INV-4, cycle completion, no partial batches without journal |
+| T-F-003 | planner | random rename graphs incl. swap cycles, self-maps, case-fold knots | INV-4, cycle completion, no partial batches without journal — implemented 2026-12-08 (`tf003_planner_random_graphs`, tests/properties.rs: 30 rounds of case-fold knots, CON twins, foreign-target collisions) |
 | T-F-004 | TOML config | schema mutations | exit 3 with line:col, never accepted silently |
 
 Fuzz execution notes (2026-11-09): `examples/fuzz_extract.rs` (in-tree, `cargo run --release --example fuzz_extract [rounds]`) covers T-F-001/T-F-002/T-F-003-class input against the real `extract()`/`undo()` code paths — byte soup, template mutation, filename/header soup (RFC 2047/2231/traversal/charset cases), mbox envelope soup, journal-content soup, and malicious-name catalog injection (Kuhn UTF-8 stress categories, BLNS-derived strings, fuzzdb traversal patterns, CRLF/2231-smuggling cases). 300,000 rounds: 0 panics, 0 path escapes. Bugs found by inspection alongside the harness and regression-pinned: mbox envelope slicing past end on short inputs (`tiny_mbox_no_panic_regress`); unknown-charset note not propagated through the RFC 2047 path.

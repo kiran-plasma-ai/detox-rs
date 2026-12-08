@@ -65,7 +65,7 @@ Three small crates (`libc`, `unicode-normalization`, `unicode-general-category`)
 
 ## Testing
 
-83 tests across 8 suites: golden vectors and filesystem-matrix integration (ext4/tmpfs/vfat), a malformed-input catalog (UTF-8 attacks, naughty strings, traversal, CRLF injection, RFC 2231 smuggling), property tests, and two fuzz harnesses — an invariant fuzzer (`examples/fuzz_extract.rs`, std-only, runs in CI at 3k rounds) and a differential fuzzer against Python's `email` (`scripts/diff_fuzz.py`, dev-time). See [docs/TESTPLAN.md](docs/TESTPLAN.md).
+96 tests across 8 suites: golden vectors and filesystem-matrix integration (ext4/tmpfs/vfat), a malformed-input catalog (UTF-8 attacks, naughty strings, traversal, CRLF injection, RFC 2231 smuggling), property tests with independent oracles (`tests/properties.rs`: charset/FAT-legality oracles re-derived from scratch, INV-4/INV-5, order-independence, no-panic; plus a planner fuzz over random rename graphs), and two fuzz harnesses — an invariant fuzzer (`examples/fuzz_extract.rs`, std-only, runs in CI at 3k rounds) and a differential fuzzer against Python's `email` (`scripts/diff_fuzz.py`, dev-time). See [docs/TESTPLAN.md](docs/TESTPLAN.md).
 
 ## Documentation
 
