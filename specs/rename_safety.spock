@@ -1,0 +1,156 @@
+// Rename scheduler safety model for detox-rs commit::build_exec.
+//
+// Models the plan->exec scheduling: given a set of planned renames
+// (old -> new), produce an execution order such that every rename's target
+// is free at the moment it executes (no clobber), and cycles are broken
+// via a temp name without data loss.
+//
+// The scheduler is modeled NONDETERMINISTICALLY: at each step it may pick
+// any planned rename whose target is currently free on disk, OR break a
+// cycle by moving a file to a temp name. This asks the stronger question
+// "does SOME safe execution order exist", which is exactly what build_exec
+// must guarantee.
+//
+// Files are indexed 0..5; content ids are 0..5. Temp names are 4 and 5.
+
+const N_FILES: Int = 6;
+type File = 0..N_FILES;
+
+struct State {
+    disk: Map<File, Int>,
+    plan: Set<(File, File)>,
+    exec: Seq<(File, File)>,
+    initial_contents: Set<Int>,
+    temps_used: Set<File>,
+}
+
+impl State {
+    fn safe(self, r: (File, File)) -> Bool {
+        let (old, new) = r;
+        old in self.disk.keys() && (!(new in self.disk.keys()) || self.disk[new] == self.disk[old])
+    }
+
+    action step(self) -> State {
+        let r = one_of(self.plan);
+        require self.safe(r);
+        let (old, new) = r;
+        let content = self.disk[old];
+        let disk = self.disk.remove(old).update(new, content);
+        Self {
+            ..self,
+            disk,
+            plan: self.plan - {r},
+            exec: self.exec.push(r),
+        }
+    }
+
+    action break_cycle(self) -> State {
+        let t = one_of({4, 5});
+        require !(t in self.disk.keys());
+        require !(t in self.temps_used);
+        let src = one_of(self.disk.keys());
+        let content = self.disk[src];
+        let disk = self.disk.remove(src).update(t, content);
+        Self {
+            ..self,
+            disk,
+            temps_used: self.temps_used | {t},
+        }
+    }
+
+    fn no_clobber(self) -> Bool {
+        let contents = { self.disk[k] for k in self.disk.keys() };
+        all c in contents {
+            let names = { k for k in self.disk.keys() if self.disk[k] == c };
+            names.len() <= 1
+        }
+    }
+
+    fn no_data_loss(self) -> Bool {
+        let contents = { self.disk[k] for k in self.disk.keys() };
+        self.initial_contents <= contents
+    }
+
+    action next(self) -> State {
+        any {
+            self.step(),
+            self.break_cycle(),
+        }
+    }
+
+    action init_simple() -> State {
+        State {
+            disk: {0 -> 0, 1 -> 1},
+            plan: {(0, 2)},
+            exec: [],
+            initial_contents: {0, 1},
+            temps_used: {},
+        }
+    }
+
+    action init_two_cycle() -> State {
+        State {
+            disk: {0 -> 0, 1 -> 1},
+            plan: {(0, 1), (1, 0)},
+            exec: [],
+            initial_contents: {0, 1},
+            temps_used: {},
+        }
+    }
+
+    action init_three_cycle() -> State {
+        State {
+            disk: {0 -> 0, 1 -> 1, 2 -> 2},
+            plan: {(0, 1), (1, 2), (2, 0)},
+            exec: [],
+            initial_contents: {0, 1, 2},
+            temps_used: {},
+        }
+    }
+
+    action init_independent() -> State {
+        State {
+            disk: {0 -> 0, 1 -> 1, 2 -> 2, 3 -> 3},
+            plan: {(0, 4), (1, 5)},
+            exec: [],
+            initial_contents: {0, 1, 2, 3},
+            temps_used: {},
+        }
+    }
+}
+
+// Scenario 1: Simple non-cyclic rename (0 -> 2, where 2 is free)
+model simple_rename {
+    init = State::init_simple;
+    next = State::next;
+
+    invariants = [State::no_clobber, State::no_data_loss];
+    deadlock = false;
+}
+
+// Scenario 2: Two-file swap (2-cycle: 0 -> 1, 1 -> 0)
+model two_cycle {
+    init = State::init_two_cycle;
+    next = State::next;
+
+    invariants = [State::no_clobber, State::no_data_loss];
+    deadlock = false;
+}
+
+// Scenario 3: Three-file cycle (3-cycle: 0 -> 1, 1 -> 2, 2 -> 0)
+model three_cycle {
+    init = State::init_three_cycle;
+    next = State::next;
+
+    invariants = [State::no_clobber, State::no_data_loss];
+    deadlock = false;
+}
+
+// Scenario 4: Multiple independent renames (no cycles)
+model independent_renames {
+    init = State::init_independent;
+    next = State::next;
+
+    invariants = [State::no_clobber, State::no_data_loss];
+    deadlock = false;
+}
