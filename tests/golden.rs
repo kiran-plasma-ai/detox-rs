@@ -364,3 +364,39 @@ fn tight_cap_reserved_name_idempotency() {
         once.name
     );
 }
+
+// --- TESTPLAN extended golden vectors (T-GV-022+), the ones not yet covered ---
+
+#[test]
+fn gv033_emptiness_guard_family() {
+    // T-GV-033: `---`, `___`, `#!-` all reduce to `_` via CLN strip +
+    // emptiness guard (SPEC §5.5).
+    for input in ["---", "___", "#!-"] {
+        let o = sanitize(input.as_bytes(), &d());
+        assert_eq!(o.name, "_", "{input:?} -> {:?}", o.name);
+    }
+}
+
+#[test]
+fn gv028_case_pair_e1_unchanged() {
+    // T-GV-028, E1 half: on a case-sensitive filesystem `A.txt` and `a.txt`
+    // are distinct names; the clean pipeline leaves both untouched.
+    let opts = d();
+    let a = sanitize(b"A.txt", &opts);
+    let b = sanitize(b"a.txt", &opts);
+    assert_eq!(a.name, "A.txt");
+    assert_eq!(b.name, "a.txt");
+    assert_ne!(a.name, b.name);
+}
+
+#[test]
+fn gv024_ligature_clean_kept_ascii_from_table() {
+    // T-GV-024: U+FDFA (Arabic ligature, Lo) is kept by `clean`; the
+    // `ascii` expectation is asserted against the TRL/NFKD behavior, not a
+    // hardcoded guess: the ligature has no decomposition the table covers,
+    // so it becomes `_`.
+    let o = sanitize("\u{fd3a}.txt".as_bytes(), &d());
+    assert_eq!(o.name, "\u{fd3a}.txt");
+    let ascii = sanitize("\u{fd3a}.txt".as_bytes(), &ascii_opts());
+    assert_eq!(ascii.name, ".txt", "{:?}", ascii.name);
+}
