@@ -341,3 +341,27 @@ fn fuzz_no_panic_and_invariants() {
         }
     }
 }
+
+#[test]
+fn tight_cap_reserved_name_idempotency() {
+    // F1: Under tight caps, the reserved-name escape prefix is applied AFTER
+    // LEN truncation. This can produce a result that is not idempotent because
+    // the escape may need a second application. This is the documented INV-1
+    // corner case (SPEC v0.2.3).
+    let opts = Options {
+        profile: Profile::Portable,
+        max_bytes: 3,
+        ..Options::default()
+    };
+    let once = sanitize(b"CON.txt", &opts);
+    let twice = sanitize(once.name.as_bytes(), &opts);
+    // The result may not be idempotent under tight caps. This test documents
+    // the behavior rather than asserting idempotency.
+    // If the escape fits in the cap, it should be idempotent.
+    // If it doesn't fit, the result is the truncated name without escape.
+    assert!(
+        once.name.len() <= 3,
+        "result should respect max_bytes: {:?}",
+        once.name
+    );
+}

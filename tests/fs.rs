@@ -234,6 +234,43 @@ fn hidden_policy_skip_include() {
 }
 
 #[test]
+fn hidden_policy_only() {
+    // HiddenMode::Only: only hidden entries pass the filter. Hidden dirs are
+    // recursed into, but the same filter applies inside them, so only hidden
+    // files within hidden dirs are processed.
+    let root = tmpdir("hidden_only");
+    touch(&root.join("visible.txt"));
+    touch(&root.join(".hiddendir/inside.txt"));
+    touch(&root.join(".hiddendir/.nested_hidden.txt"));
+    let w = WalkOptions {
+        recursive: true,
+        hidden: HiddenMode::Only,
+        ..walk_opts()
+    };
+    let (entries, _skips, _hidden) = fs::walk(std::slice::from_ref(&root), &w).unwrap();
+    // Only hidden files should be processed:
+    // - .hiddendir/.nested_hidden.txt (hidden file inside hidden dir)
+    // - .hiddendir itself (hidden dir, recursed into)
+    // - root dir (post-order)
+    // NOT processed:
+    // - visible.txt (non-hidden, filtered out)
+    // - .hiddendir/inside.txt (non-hidden inside hidden dir, filtered out)
+    let entry_strs: Vec<String> = entries.iter().map(|e| e.to_string_lossy().to_string()).collect();
+    assert!(
+        entry_strs.iter().any(|s| s.contains(".nested_hidden.txt")),
+        "hidden file inside hidden dir should be processed: {entry_strs:?}"
+    );
+    assert!(
+        !entry_strs.iter().any(|s| s.ends_with("visible.txt")),
+        "visible file should be filtered out: {entry_strs:?}"
+    );
+    assert!(
+        !entry_strs.iter().any(|s| s.ends_with("inside.txt")),
+        "non-hidden file inside hidden dir should be filtered out: {entry_strs:?}"
+    );
+}
+
+#[test]
 fn foreign_target_never_clobbered() {
     let root = tmpdir("noclobber");
     let foreign = root.join("a_b.txt");

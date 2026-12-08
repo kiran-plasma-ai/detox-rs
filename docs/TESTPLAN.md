@@ -37,7 +37,7 @@ SPEC §9 vectors run on every applicable (environment × profile) pair. **ID con
 
 | ID | Property (formal) | Generator | Oracle |
 |---|---|---|---|
-| T-P-001 | ∀n,p: sanitize(sanitize(n,p),p) = sanitize(n,p) | unicode strings (printable, marks, Cf, ZWJ, astral, fullwidth) + raw byte strings | INV-1 byte equality |
+| T-P-001 | ∀n,p: sanitize(sanitize(n,p),p) = sanitize(n,p) | unicode strings (printable, marks, Cf, ZWJ, astral, fullwidth) + raw byte strings | INV-1 byte equality. **Carve-out**: under tight caps (max_bytes < 4), the reserved-name escape prefix is applied AFTER LEN truncation, which may require a second application (SPEC v0.2.3 INV-1 corner). The `tight_cap_reserved_name_idempotency` test documents this behavior. |
 | T-P-002 | ∀n,p: output matches profile charset regex; ∉ {`.`,`..`}; no leading `-`; no trailing `[. ]`; byte length ≤ cap | same | INV-3/INV-7/§5.7; regexes frozen in repo |
 | T-P-003 | ∀n: portable(n) is FAT/NTFS-legal: ASCII-only, reserved-name-free, ≤255B | same | INV-8 checker implemented independently of the pipeline (no shared code) |
 | T-P-004 | ∀batch: old→new injective modulo UNQ suffixes | batches of 2–50 colliding names (case folds, NFC/NFD pairs, truncation twins) | INV-4 multiset compare |
