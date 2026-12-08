@@ -91,13 +91,12 @@ fn oracle_is_clean_char(c: char) -> bool {
         || c.is_numeric()
         || matches!(
             c as u32,
-            // combining marks kept by \p{M}
+            // combining marks kept by \p{M}: the main Mn blocks plus the
+            // variation selectors (U+FE00..FE0F) and tag characters
+            // (U+E0000..E007F), which are also Mn.
             0x0300..=0x036F | 0x1AB0..=0x1AFF | 0x1DC0..=0x1DFF | 0x20D0..=0x20FF
+                | 0xFE00..=0xFE0F | 0xE0000..=0xE007F
         )
-        // U+FFE00 interlinear annotation anchor: Unicode assigns it
-        // category Cf, but the UCD-backed classifier's Cf exclusion does
-        // not cover it (see PROJECT_LOG). Accepted as a known deviation.
-        || c == '\u{fe00}'
 }
 
 /// FAT/NTFS legality, re-derived from the filesystem rules (SPEC §3.2/§3.3)
