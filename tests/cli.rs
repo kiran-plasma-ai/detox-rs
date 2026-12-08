@@ -206,3 +206,55 @@ fn strings_mode_exit_codes() {
     let stdout = String::from_utf8_lossy(&out.stdout);
     assert!(stdout.contains("dirty_file.txt"), "{stdout}");
 }
+
+#[test]
+fn gv031_long_path_advisory_portable_only() {
+    // T-GV-031: under portable/ascii, a target whose full path exceeds 240
+    // chars gets a warning line; the name is unchanged; exit stays 1 (a
+    // rename is planned). Under clean, no advisory.
+    let root = tmpdir("gv031");
+    // Build a target path just over 240 chars: deep-ish ancestors + a long
+    // basename that sanitize will change (space -> _).
+    let mut deep = root.clone();
+    for i in 0..6 {
+        deep = deep.join(format!("d{i:02}_level_directory"));
+    }
+    let long = "x".repeat(200);
+    touch(&deep.join(format!("{long} name.txt")));
+
+    // portable, recursive (the file lives under deep ancestors): advisory
+    // present, exit 1 (a rename is planned).
+    let out = bin()
+        .arg("check")
+        .arg("-r")
+        .arg("--profile")
+        .arg("portable")
+        .arg(&root)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(1), "{stdout}");
+    assert!(stdout.contains("warning") && stdout.contains("240"), "{stdout}");
+
+    // clean (default): no advisory at all.
+    let out = bin().arg("check").arg("-r").arg(&root).output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !stdout.contains("warning") && !stdout.contains("advisory"),
+        "{stdout}"
+    );
+
+    // JSON: an advisory record exists with action=advisory.
+    let out = bin()
+        .arg("check")
+        .arg("-r")
+        .arg("--profile")
+        .arg("ascii")
+        .arg("--format")
+        .arg("json")
+        .arg(&root)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("\"action\":\"advisory\""), "{stdout}");
+}

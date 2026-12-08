@@ -153,6 +153,7 @@ pub fn run(argv: &[std::ffi::OsString]) -> i32 {
 
     if !c.apply {
         emit_plan(&mut out, &plan, &run, c.format_json, c.quiet);
+        emit_long_path_advisory(&mut out, &plan, &run, c.format_json, c.quiet);
         let code = if !plan.skipped.is_empty() {
             2
         } else if plan.items.is_empty() {
@@ -205,12 +206,52 @@ pub fn run(argv: &[std::ffi::OsString]) -> i32 {
             for (p, e) in &report.errors {
                 eprintln!("detox-rs: {}: {e}", p.display());
             }
+            emit_long_path_advisory(&mut out, &plan, &run, c.format_json, c.quiet);
             let code = if report.errors.is_empty() { 0 } else { 2 };
             flush_exit(&mut out, code);
         }
         Err(e) => {
             eprintln!("detox-rs: {e}");
             std::process::exit(2);
+        }
+    }
+}
+
+/// SPEC §3.2 full-path advisory (T-GV-031): warning-only, never affects the
+/// plan, exit code, or names. Emitted after the plan/rename stream so the
+/// NDJSON field order of existing records is untouched.
+fn emit_long_path_advisory(
+    out: &mut impl Write,
+    plan: &Plan,
+    run: &str,
+    json: bool,
+    quiet: bool,
+) {
+    for p in &plan.long_path_warnings {
+        if json {
+            report::json_line(
+                out,
+                &[
+                    Field::S("run", run),
+                    Field::S("action", "advisory"),
+                    Field::S("old", &p.to_string_lossy()),
+                    Field::S(
+                        "reason",
+                        "full path exceeds 240 chars (MAX_PATH interop); name unchanged",
+                    ),
+                    Field::S("src", "walk"),
+                ],
+            );
+        } else if !quiet {
+            write_line(
+                out,
+                &format!(
+                    "warning: '{}' is {} chars (> {}); ancestors are not renamed",
+                    p.display(),
+                    p.to_string_lossy().chars().count(),
+                    detox_rs::fs::PATH_ADVISORY_MAX
+                ),
+            );
         }
     }
 }

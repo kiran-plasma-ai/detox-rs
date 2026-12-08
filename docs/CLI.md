@@ -64,7 +64,7 @@ Columns: action · quoted old → new · parenthesized stage reasons. Under `--a
 One object per line, all streams (plan/commit/undo/extract). Schema:
 
 ```json
-{"run":"9f3c…","seq":17,"action":"plan|rename|undo|skip|unchanged|warning|error","old":"My Report (final).docx","new":"My_Report_final.docx","reason":"san:()→_; cln:collapse","stage":"cln","profile":"clean","src":"walk"}
+{"run":"9f3c…","seq":17,"action":"plan|rename|undo|skip|unchanged|warning|error|advisory","old":"My Report (final).docx","new":"My_Report_final.docx","reason":"san:()→_; cln:collapse","stage":"cln","profile":"clean","src":"walk"}
 ```
 
 | Field | Type | Presence |
@@ -78,6 +78,8 @@ One object per line, all streams (plan/commit/undo/extract). Schema:
 | `profile`, `src` | string | `src` ∈ cli\|walk\|stdin\|mime |
 
 Guarantees: valid NDJSON even under `-q` and non-UTF-8 input names (JSON-escaped, INV-7); final line is always `{"action":"summary", ...}` with counts and exit-relevant tallies.
+
+Advisories: under `portable`/`ascii` profiles, a planned target whose full path exceeds 240 chars (`MAX_PATH` interop, SPEC §3.2) emits an `action:"advisory"` line (human: `warning: '<path>' is N chars (> 240); ancestors are not renamed`). Warning-only: the name is never mangled and the exit code is unaffected (a plan with renames still exits 1; a plan without them still 0).
 
 ### Exit codes
 

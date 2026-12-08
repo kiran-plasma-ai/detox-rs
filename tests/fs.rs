@@ -95,6 +95,7 @@ fn swap_cycle_commits_and_undoes() {
         ],
         unchanged: 0,
         skipped: vec![],
+        long_path_warnings: vec![],
     };
     let journal = root.join("journal");
     let report = fs::commit(&plan, &journal, "test-swap").unwrap();
@@ -144,6 +145,7 @@ fn dependency_chain_commits_in_order() {
         ],
         unchanged: 0,
         skipped: vec![],
+        long_path_warnings: vec![],
     };
     let journal = root.join("journal");
     let report = fs::commit(&plan, &journal, "test-chain").unwrap();

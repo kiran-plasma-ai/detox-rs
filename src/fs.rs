@@ -177,10 +177,23 @@ pub struct Plan {
     pub items: Vec<PlanItem>,
     pub unchanged: usize,
     pub skipped: Vec<(PathBuf, String)>,
+    /// SPEC §3.2 full-path advisory (T-GV-031): target paths whose full
+    /// length exceeds 240 chars under portable/ascii profiles. Warning-only:
+    /// ancestors cannot be renamed, so names are never mangled for this.
+    pub long_path_warnings: Vec<PathBuf>,
 }
 
 fn lstat_exists(p: &Path) -> bool {
     fs::symlink_metadata(p).is_ok()
+}
+
+/// The 240-char full-path advisory threshold (SPEC §3.2 MAX_PATH interop).
+pub const PATH_ADVISORY_MAX: usize = 240;
+
+/// True when the advisory applies: portable/ascii profiles only (clean is
+/// UTF-8 and deliberately not length-policed beyond the 255-byte cap).
+fn advisory_applies(opts: &Options) -> bool {
+    opts.profile != crate::Profile::Clean
 }
 
 /// Plan: pipeline each entry; uniquify against on-disk names. Targets that
@@ -255,6 +268,11 @@ pub fn plan(entries: &[PathBuf], opts: &Options) -> Plan {
         }
         if resolved == *old {
             continue;
+        }
+        if advisory_applies(opts)
+            && resolved.to_string_lossy().chars().count() > PATH_ADVISORY_MAX
+        {
+            plan.long_path_warnings.push(resolved.clone());
         }
         plan.items.push(PlanItem {
             old: old.clone(),

@@ -29,7 +29,7 @@ SPEC §9 vectors run on every applicable (environment × profile) pair. **ID con
 | T-GV-028 | `A.txt` + `a.txt` on E3 | uniquified pair (order-stable); on E1 both unchanged |
 | T-GV-029 | batch `a→b, b→a, c→b` | full cycle via temp names; result `b→?` resolved per UNQ, no overwrite, journal records every temp step |
 | T-GV-030 | read-only directory | exit 2, error line names errno, zero changes, journal absent (nothing committed) |
-| T-GV-031 | full path >240 chars, `--profile portable` | advisory warning line, name unchanged, exit 1 |
+| T-GV-031 | full path >240 chars, `--profile portable` | advisory warning line, name unchanged, exit 1 — implemented (`plan.long_path_warnings`, `tests/cli.rs::gv031_long_path_advisory_portable_only`) |
 | T-GV-032 | `.` / `..` / `...` | `_` in all cases — trailing-dot strip + emptiness guard (SPEC §5.5), never empty output |
 | T-GV-033 | `---`, `___`, `#!-` | `_` in all cases — emptiness guard after strip (SPEC §5.5) |
 
