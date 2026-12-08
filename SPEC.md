@@ -125,7 +125,7 @@ Bare `detox-rs PATH` never touches disk (user ruling 2026-11-09: safety over det
 | `--apply` | execute the plan; the only way anything is renamed |
 | `-n, --dry-run` | plan only — this is the default; flag kept for explicitness and detox muscle memory |
 | `-r, --recursive` | descend directories; `--max-depth N` cap (default 64 — untrusted trees need a ceiling) |
-| `--hidden skip\|include\|only` | dotfile policy; default `skip` (detox parity) but the report counts and lists them — detox hid this (UX-2) |
+| `--hidden skip\|include\|only` | dotfile policy; default `skip` (detox parity) but the report counts and lists them — detox hid this (UX-2). `only`: hidden dirs act as containers — everything inside them is processed (filter not re-applied below a hidden dir); non-hidden entries are filtered out |
 | `--profile clean\|portable\|ascii` | profile override (§3.3); config sequences refine, not replace, profiles |
 | `-s, --sequence NAME` | named sequence (env `DETOX_RS_SEQUENCE` still honored) |
 | `-f, --config FILE` | config file; skips discovery |

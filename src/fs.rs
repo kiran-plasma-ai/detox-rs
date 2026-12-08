@@ -91,7 +91,7 @@ pub fn walk(paths: &[PathBuf], w: &WalkOptions) -> Result<WalkResult, String> {
             continue;
         }
         if ft.is_dir() {
-            walk_dir(p, w, 1, &mut out, &mut skipped, &mut hidden);
+            walk_dir(p, w, w.hidden, 1, &mut out, &mut skipped, &mut hidden);
         } else if ft.is_file() || w.special {
             out.push(p.clone());
         } else {
@@ -107,6 +107,7 @@ pub fn walk(paths: &[PathBuf], w: &WalkOptions) -> Result<WalkResult, String> {
 fn walk_dir(
     dir: &Path,
     w: &WalkOptions,
+    hidden_mode: HiddenMode,
     depth: usize,
     out: &mut Vec<PathBuf>,
     skipped: &mut Vec<(PathBuf, String)>,
@@ -119,13 +120,16 @@ fn walk_dir(
                 for e in rd.flatten() {
                     let p = e.path();
                     let is_hid = is_hidden(&p);
-                    match w.hidden {
-                        HiddenMode::Skip if is_hid => {
-                            hidden.push(p);
-                            continue;
-                        }
-                        HiddenMode::Only if !is_hid => continue,
-                        _ => {}
+                    // Only: hidden dirs are containers — recurse into them and
+                    // process everything inside (the filter does not apply
+                    // below a hidden dir). Non-hidden entries are skipped.
+                    if hidden_mode == HiddenMode::Only && !is_hid {
+                        continue;
+                    }
+                    // Skip: hidden entries are reported, never processed.
+                    if hidden_mode == HiddenMode::Skip && is_hid {
+                        hidden.push(p);
+                        continue;
                     }
                     let ft = match e.file_type() {
                         Ok(t) => t,
@@ -134,7 +138,14 @@ fn walk_dir(
                     if ft.is_symlink() {
                         out.push(p); // link itself, never followed
                     } else if ft.is_dir() {
-                        subdirs.push(p);
+                        // Under Only, a hidden dir is a container: lift the
+                        // filter for its contents so they are not re-filtered.
+                        let child_mode = if hidden_mode == HiddenMode::Only && is_hid {
+                            HiddenMode::Include
+                        } else {
+                            hidden_mode
+                        };
+                        subdirs.push((p, child_mode));
                     } else if ft.is_file() || w.special {
                         out.push(p);
                     } else {
@@ -144,8 +155,8 @@ fn walk_dir(
             }
             Err(e) => skipped.push((dir.to_path_buf(), format!("unreadable: {e}"))),
         }
-        for d in subdirs {
-            walk_dir(&d, w, depth + 1, out, skipped, hidden);
+        for (d, mode) in subdirs {
+            walk_dir(&d, w, mode, depth + 1, out, skipped, hidden);
         }
     }
     // "." / ".." / "/" are walk roots, not rename candidates.

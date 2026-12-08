@@ -235,9 +235,9 @@ fn hidden_policy_skip_include() {
 
 #[test]
 fn hidden_policy_only() {
-    // HiddenMode::Only: only hidden entries pass the filter. Hidden dirs are
-    // recursed into, but the same filter applies inside them, so only hidden
-    // files within hidden dirs are processed.
+    // HiddenMode::Only: hidden dirs are containers. They pass the filter and
+    // are recursed into; everything inside them is processed (the filter does
+    // not re-apply below a hidden dir). Non-hidden entries are skipped.
     let root = tmpdir("hidden_only");
     touch(&root.join("visible.txt"));
     touch(&root.join(".hiddendir/inside.txt"));
@@ -248,26 +248,24 @@ fn hidden_policy_only() {
         ..walk_opts()
     };
     let (entries, _skips, _hidden) = fs::walk(std::slice::from_ref(&root), &w).unwrap();
-    // Only hidden files should be processed:
-    // - .hiddendir/.nested_hidden.txt (hidden file inside hidden dir)
-    // - .hiddendir itself (hidden dir, recursed into)
-    // - root dir (post-order)
-    // NOT processed:
-    // - visible.txt (non-hidden, filtered out)
-    // - .hiddendir/inside.txt (non-hidden inside hidden dir, filtered out)
     let entry_strs: Vec<String> = entries.iter().map(|e| e.to_string_lossy().to_string()).collect();
+    // Processed: everything inside the hidden dir (container semantics),
+    // the hidden dir itself, and the root (post-order).
     assert!(
-        entry_strs.iter().any(|s| s.contains(".nested_hidden.txt")),
+        entry_strs.iter().any(|s| s.ends_with("inside.txt")),
+        "contents of hidden dir should be processed: {entry_strs:?}"
+    );
+    assert!(
+        entry_strs.iter().any(|s| s.ends_with(".nested_hidden.txt")),
         "hidden file inside hidden dir should be processed: {entry_strs:?}"
     );
+    // Skipped: non-hidden entries outside hidden dirs.
     assert!(
         !entry_strs.iter().any(|s| s.ends_with("visible.txt")),
         "visible file should be filtered out: {entry_strs:?}"
     );
-    assert!(
-        !entry_strs.iter().any(|s| s.ends_with("inside.txt")),
-        "non-hidden file inside hidden dir should be filtered out: {entry_strs:?}"
-    );
+    // The hidden dir itself is not in the hidden-skips channel (it passed).
+    assert!(_hidden.is_empty(), "hidden dir should not be skipped: {_hidden:?}");
 }
 
 #[test]

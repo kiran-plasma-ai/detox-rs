@@ -354,7 +354,6 @@ fn tight_cap_reserved_name_idempotency() {
         ..Options::default()
     };
     let once = sanitize(b"CON.txt", &opts);
-    let twice = sanitize(once.name.as_bytes(), &opts);
     // The result may not be idempotent under tight caps. This test documents
     // the behavior rather than asserting idempotency.
     // If the escape fits in the cap, it should be idempotent.

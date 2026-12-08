@@ -21,7 +21,7 @@ Conventions: flags are long-form `--flag value`. An env-var fallback `DETOX_<NAM
 | `-n, --dry-run` | marker | — | `--apply` | explicit no-op; the default behavior anyway; pure marker |
 | `-r, --recursive` | bool (false) | — | — | dirs: post-order renames |
 | `--max-depth` | int (64) | `DETOX_RS_MAX_DEPTH` | — | 0 = unlimited |
-| `--hidden` | skip\|include\|only (skip) | `DETOX_RS_HIDDEN` | — | applies to recursion only; explicit PATH args always processed |
+| `--hidden` | skip\|include\|only (skip) | `DETOX_RS_HIDDEN` | — | applies to recursion only; explicit PATH args always processed. `only`: hidden dirs are containers — everything inside them is processed; non-hidden entries are filtered out |
 | `--profile` | clean\|portable\|ascii (clean) | `DETOX_RS_PROFILE` | — | selects builtin profile; sequence may refine |
 | `-s, --sequence` | name (config `default_sequence`) | `DETOX_RS_SEQUENCE` | — | |
 | `-f, --config` | path | `DETOX_RS_CONFIG` | `--local-config` | skips discovery |
